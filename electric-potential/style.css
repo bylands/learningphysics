@@ -126,6 +126,9 @@ svg.ef .handle.active { stroke: var(--ink); }
 /* answers: a row of options per question; statements to tick */
 #fields .field { display: grid; gap: 6px; margin-bottom: 14px; }
 .field .what { font-weight: 600; }
+.field .setup { margin-top: 6px; }
+.field .setup p { margin: 0; }
+.field .setup .figs { margin: 10px 0 4px; }
 .field .fb { font-size: 0.9rem; }
 .field .fb:empty { display: none; }
 .opts { display: flex; flex-wrap: wrap; gap: 6px; }
