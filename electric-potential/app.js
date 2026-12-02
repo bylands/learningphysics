@@ -66,7 +66,8 @@
     if (q.type === 'multi') {
       return `<ul class="stmts">${q.statements.map((s, k) => `<li data-k="${k}"><label><input type="checkbox" name="q-${q.key}" value="${k}"><span>${s.html}</span></label><span class="fb"></span></li>`).join('')}</ul><p class="fb stmts-fb" data-fb="${q.key}"></p>`;
     }
-    return `<div class="field" data-key="${q.key}"><span class="what">${q.label}</span><div class="opts" role="radiogroup">${q.options.map((o, k) => `<label><input type="radio" name="q-${q.key}" value="${k}"><span>${o.label}</span></label>`).join('')}</div><span class="fb" aria-live="polite"></span></div>`;
+    // q.setup: what only this question needs (a charge added, say), told just before it
+    return `<div class="field" data-key="${q.key}">${q.setup ? `<div class="setup">${q.setup}</div>` : ''}<span class="what">${q.label}</span><div class="opts" role="radiogroup">${q.options.map((o, k) => `<label><input type="radio" name="q-${q.key}" value="${k}"><span>${o.label}</span></label>`).join('')}</div><span class="fb" aria-live="polite"></span></div>`;
   }
   // Marks every answer; true if all are right, null if one is missing.
   // While the exercise is open, a wrong answer gets a nudge, not the solution: the steps of the

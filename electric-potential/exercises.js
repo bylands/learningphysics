@@ -321,19 +321,32 @@
     const howD = L(`V_A = ${inV0(sQ)}, V_B = ${inV0(sQ / k)}: ${vab('A', 'B')} = ${inV0(dAB)}.`, `Φ_A = ${inV0(sQ)}, Φ_B = ${inV0(sQ / k)}: ${vab('A', 'B')} = ${inV0(dAB)}.`);
     const howP = L(`Potentials add as numbers, with their signs: from Q ${inV0(sQ)}, from q₂ = ${qs(m)} at ${s2 === 1 ? 'the distance r' : `${s2}r`}: ${inV0(m / s2)}. Together V_P = ${inV0(VP)}.`, `Potentiale addieren sich als Zahlen, mit ihren Vorzeichen: von Q ${inV0(sQ)}, von q₂ = ${qs(m)} im Abstand ${s2 === 1 ? 'r' : `${s2}r`}: ${inV0(m / s2)}. Zusammen Φ_P = ${inV0(VP)}.`);
     const field = L('That is how the field falls off, with 1/r²; the potential falls with 1/r.', 'So nimmt das Feld ab, mit 1/r²; das Potential nimmt mit 1/r ab.');
+    // Q alone with A and B; then, for (c) only, Q and q₂ with P between them (on one line)
+    const s2r = s2 === 1 ? 'r' : `${s2}r`, chg = (q) => `${q > 0 ? '+' : '−'}${Math.abs(q) > 1 ? Math.abs(q) : ''}`;
+    // a row on one line: the charges (named below), the points, and the distances (labelled above)
+    const line = (ch, pts, dists) => fig(C.fig({ kind: 'points', charges: ch.map(([q, x]) => ({ q, x, y: 0 })) }, { box: [-0.7, 4.7, -0.75, 0.6], W: 400, axis: true,
+      labels: ch.map(([q]) => chg(q)), labelsAt: [...ch.map(([, x, name]) => ({ x: x - 0.12, y: -0.48, label: name })), ...dists.map(([a, b, d]) => ({ x: (a + b) / 2 - 0.12, y: 0.3, label: d }))], points: pts }).replace(/ equi-lbl/g, '')); // names in the text colour
+    const figAB = line([[sQ, 0, 'Q']], [{ x: 1, y: 0, name: 'A' }, { x: k, y: 0, name: 'B' }], [[0, 1, 'r']]);
+    const figP = line([[sQ, 0, 'Q'], [m, 1 + s2, 'q₂']], [{ x: 1, y: 0, name: 'P' }], [[0, 1, 'r'], [1, 1 + s2, s2r]]);
+    const given = L(`(with q > 0; the potential is zero far away). Call V₀ = k·q/r.`, `(mit q > 0; weit weg ist das Potential null). Sei Φ₀ = k·q/r.`);
+    const setupP = L(`Now a second charge q₂ = ${qs(m)} is added, on the other side of P: point P is at the distance r from Q and ${s2r} from q₂.`, `Nun kommt eine zweite Ladung q₂ = ${qs(m)} dazu, auf der anderen Seite von P: Der Punkt P ist im Abstand r von Q und ${s2r} von q₂.`);
+    const pc = choice('P', L('(c) The potential at P, from both charges together', '(c) Das Potential in P, von beiden Ladungen zusammen'), values(VP, [{ value: sQ + Math.abs(m) / s2 * sQ, tag: 'abs', why: L('Mind the signs of the charges.', 'Achte auf die Vorzeichen der Ladungen.') }, { value: sQ + m / (s2 * s2), tag: 'field', why: field, nudge: NUDGE.field() }, { value: sQ, tag: 'one', why: L('Both charges contribute.', 'Beide Ladungen tragen bei.') }], null, howP, { signed: true, fmt: inV0, extra: [2, 0.5] }));
+    // in practice, (c) brings its own setup and figure; in the check, it stands on its own (check below)
+    pc.setup = `<p>${setupP}</p><div class="figs">${figP}</div>`;
+    pc.alone = { text: L(`<p>A point charge Q = ${qs(sQ)} and a second charge q₂ = ${qs(m)} ${given} Point P is at the distance r from Q and ${s2r} from q₂.</p>`, `<p>Eine Punktladung Q = ${qs(sQ)} und eine zweite Ladung q₂ = ${qs(m)} ${given} Der Punkt P ist im Abstand r von Q und ${s2r} von q₂.</p>`), figs: figP };
     return {
       kind: 'pc', title: L('The potential of point charges', 'Das Potential von Punktladungen'),
-      text: L(`<p>A point charge Q = ${qs(sQ)} (with q > 0; the potential is zero far away). Call V₀ = k·q/r. Point A is at the distance r from Q, point B at the distance ${k}r. Then a second charge q₂ = ${qs(m)} is added: the point P is at the distance r from Q and ${s2 === 1 ? 'r' : `${s2}r`} from q₂.</p>`, `<p>Eine Punktladung Q = ${qs(sQ)} (mit q > 0; weit weg ist das Potential null). Sei Φ₀ = k·q/r. Der Punkt A ist im Abstand r von Q, der Punkt B im Abstand ${k}r. Dann kommt eine zweite Ladung q₂ = ${qs(m)} dazu: Der Punkt P ist im Abstand r von Q und ${s2 === 1 ? 'r' : `${s2}r`} von q₂.</p>`),
-      figs: '',
+      text: L(`<p>A point charge Q = ${qs(sQ)} ${given} Point A is at the distance r from Q, point B at the distance ${k}r.</p>`, `<p>Eine Punktladung Q = ${qs(sQ)} ${given} Der Punkt A ist im Abstand r von Q, der Punkt B im Abstand ${k}r.</p>`),
+      figs: figAB,
       questions: [
-        choice('V', L('(a) Q alone: compared with A, the potential at B is', '(a) Q allein: Verglichen mit A ist das Potential in B'), factors(1 / k, [[1 / (k * k), field, NUDGE.field()], [k, L('Further away, the potential is smaller in size.', 'Weiter weg ist das Potential dem Betrag nach kleiner.')]], howK)),
-        choice('U', L('(b) Q alone: the potential difference V_AB', '(b) Q allein: die Spannung U_AB'), values(dAB, [{ value: -dAB, tag: 'sign', why: L(`Mind the order of the indices, ${vab('A', 'B')}, and the sign of Q.`, `Achte auf die Reihenfolge der Indizes, ${vab('A', 'B')}, und auf das Vorzeichen von Q.`) }, { value: sQ * (1 / (k * k) - 1), tag: 'field', why: field, nudge: NUDGE.field() }], null, howD, { signed: true, fmt: inV0, extra: [2, 0.5] })),
-        choice('P', L('(c) both charges: the potential at P', '(c) beide Ladungen: das Potential in P'), values(VP, [{ value: sQ + Math.abs(m) / s2 * sQ, tag: 'abs', why: L('Mind the signs of the charges.', 'Achte auf die Vorzeichen der Ladungen.') }, { value: sQ + m / (s2 * s2), tag: 'field', why: field, nudge: NUDGE.field() }, { value: sQ, tag: 'one', why: L('Both charges contribute.', 'Beide Ladungen tragen bei.') }], null, howP, { signed: true, fmt: inV0, extra: [2, 0.5] })),
+        choice('V', L('(a) Compared with the potential at A, the potential at B is', '(a) Verglichen mit dem Potential in A ist das Potential in B'), factors(1 / k, [[1 / (k * k), field, NUDGE.field()], [k, L('Further away, the potential is smaller in size.', 'Weiter weg ist das Potential dem Betrag nach kleiner.')]], howK)),
+        choice('U', L('(b) The potential difference V_AB is', '(b) Die Spannung U_AB ist'), values(dAB, [{ value: -dAB, tag: 'sign', why: L(`Mind the order of the indices, ${vab('A', 'B')}, and the sign of Q.`, `Achte auf die Reihenfolge der Indizes, ${vab('A', 'B')}, und auf das Vorzeichen von Q.`) }, { value: sQ * (1 / (k * k) - 1), tag: 'field', why: field, nudge: NUDGE.field() }], null, howD, { signed: true, fmt: inV0, extra: [2, 0.5] })),
+        pc,
       ],
-      // the hints: Q alone at r and kr, then the two contributions at P
+      // the hints: Q at r and kr, then the two contributions at P
       hints: [
-        L(`(a), (b) Q = ${qs(sQ)} alone: A is at r, B at ${k}r. V = k·Q/r, with the sign of Q: how does V change at ${k} times the distance? Then ${vab('A', 'B')}, in units of V₀.`, `(a), (b) Q = ${qs(sQ)} allein: A ist bei r, B bei ${k}r. Φ = k·Q/r, mit dem Vorzeichen von Q: Wie ändert sich Φ beim ${k}-fachen Abstand? Dann ${vab('A', 'B')}, in Einheiten von Φ₀.`),
-        L(`(c) Potentials add as numbers, with their signs: the contribution of Q = ${qs(sQ)} at r, and that of q₂ = ${qs(m)} at ${s2 === 1 ? 'r' : `${s2}r`}, each in units of V₀ = k·q/r.`, `(c) Potentiale addieren sich als Zahlen, mit ihren Vorzeichen: der Beitrag von Q = ${qs(sQ)} im Abstand r und der von q₂ = ${qs(m)} im Abstand ${s2 === 1 ? 'r' : `${s2}r`}, je in Einheiten von Φ₀ = k·q/r.`),
+        L(`(a), (b) Only Q = ${qs(sQ)} matters here: A is at r, B at ${k}r. V = k·Q/r, with the sign of Q: how does V change at ${k} times the distance? Then ${vab('A', 'B')}, in units of V₀.`, `(a), (b) Hier zählt nur Q = ${qs(sQ)}: A ist bei r, B bei ${k}r. Φ = k·Q/r, mit dem Vorzeichen von Q: Wie ändert sich Φ beim ${k}-fachen Abstand? Dann ${vab('A', 'B')}, in Einheiten von Φ₀.`),
+        L(`(c) Potentials add as numbers, with their signs: the contribution of Q = ${qs(sQ)} at r, and that of q₂ = ${qs(m)} at ${s2r}, each in units of V₀ = k·q/r.`, `(c) Potentiale addieren sich als Zahlen, mit ihren Vorzeichen: der Beitrag von Q = ${qs(sQ)} im Abstand r und der von q₂ = ${qs(m)} im Abstand ${s2r}, je in Einheiten von Φ₀ = k·q/r.`),
       ],
       solution: [howK, howD, howP], p: { sQ, k, m, s2 },
     };
@@ -816,7 +829,8 @@
       if (q.options.length === 4 && (type !== 'which-way' || e.p.q)) break;
     }
     return {
-      title: e.title, text: e.text, figure: `<div class="figs">${e.figs || ''}</div>`, ask: cap(q.label.replace(/^\([a-d]\) /, '')),
+      // a question that needs only part of the setup brings its own (q.alone: text and figure)
+      title: e.title, text: (q.alone || e).text, figure: (q.alone || e).figs || '', ask: cap(q.label.replace(/^\([a-d]\) /, '')),
       options: q.options.map((o) => ({ html: o.html || o.label, correct: o.ok, flag: o.ok ? undefined : o.tag || 'other', why: o.why })),
       explain: () => `${e.solFig || ''}<div class="steps">${e.solution.map((s) => (s.includes('<ul>') ? s : `<p>${s}</p>`)).join('')}</div>`,
       key: `${e.id}|${key}`,
