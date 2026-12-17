@@ -278,29 +278,68 @@
     render();
   }
 
+  // the teacher's verdict on an answer not on the list. 'u:…' (the same as another answer not on the
+  // list) joins that answer's group: the answer that names the group is judged correct if it was
+  // not yet, and the answers already grouped with this one move along, so a group is one level deep
+  function decide(key, value, keys) {
+    const d = S.decisions;
+    if (!/^u:/.test(value)) { d[key] = value; return; }
+    let head = G.resolve(d, value, keys) || value;
+    if (head === key) {
+      // the answer picked is in this one's group: it names the group from now on
+      const v = d[key];
+      d[value] = v && v !== 'no' && !/^u:/.test(v) ? v : 'ok';
+      head = value;
+    } else if (!d[head] || d[head] === 'no') d[head] = 'ok';
+    Object.keys(d).forEach((k) => { if (d[k] === key) d[k] = head; });
+    d[key] = head;
+    Object.keys(d).forEach((k) => { if (/^u:/.test(d[k])) d[k] = G.resolve(d, k, keys) || 'no'; });
+  }
+
   function renderJudge() {
     const q = question(), res = round(), list = G.answers(q);
+    const keys = new Set(res.unlisted.map((u) => u.key));
+    const said = (u) => u.texts.map((t) => `«${esc(t)}»`).join(' ');
     const options = (key) => {
       const d = S.decisions[key] || 'no';
+      const others = res.unlisted.filter((u) => u.key !== key);
       return `<option value="no"${d === 'no' ? ' selected' : ''}>✗ ${L('wrong (100)', 'falsch (100)')}</option>
         <option value="ok"${d === 'ok' ? ' selected' : ''}>✓ ${L('correct, an answer of its own', 'richtig, eine eigene Antwort')}</option>
+        ${others.length ? `<optgroup label="${esc(L('correct, the same as this answer not on the list …', 'richtig, dasselbe wie diese Antwort, die nicht auf der Liste steht …'))}">
+        ${others.map((u) => `<option value="${esc(u.key)}"${d === u.key ? ' selected' : ''}>≈ ${esc(u.texts[0])}</option>`).join('')}</optgroup>` : ''}
         <optgroup label="${esc(L('correct, the same as …', 'richtig, dasselbe wie …'))}">
         ${list.map((a, k) => `<option value="a${k}"${d === `a${k}` ? ' selected' : ''}>= ${esc(Lang.get() === 'de' ? a.de : a.name)}</option>`).join('')}</optgroup>`;
     };
+    // each group of answers not on the list together: the answer that names it, then the others
+    const groupOf = (u) => G.resolve(S.decisions, u.key, keys) || u.key;
+    const heads = res.unlisted.filter((u) => groupOf(u) === u.key);
+    const rows = heads.flatMap((h) => {
+      const members = res.unlisted.filter((u) => u !== h && groupOf(u) === h.key);
+      const total = members.reduce((n, u) => n + u.ids.length, h.ids.length);
+      return [`<li${members.length ? ' class="group-head"' : ''}>
+          <span class="said">${said(h)}${h.ids.length > 1 ? ` <span class="muted">× ${h.ids.length}</span>` : ''}${members.length
+            ? ` <span class="muted small">· ${L(`a group of ${total}`, `eine Gruppe von ${total}`)}</span>` : ''}</span>
+          <select data-key="${esc(h.key)}" aria-label="${esc(L('Verdict', 'Urteil'))}">${options(h.key)}</select></li>`]
+        .concat(members.map((u) => `<li class="member">
+          <span class="said"><span class="muted" aria-hidden="true">↳</span> ${said(u)}${u.ids.length > 1 ? ` <span class="muted">× ${u.ids.length}</span>` : ''}</span>
+          <select data-key="${esc(u.key)}" aria-label="${esc(L('Verdict', 'Urteil'))}">${options(u.key)}</select></li>`));
+    });
     const matched = res.groups.filter((g) => g.index >= 0).reduce((n, g) => n + g.ids.length, 0);
     stage(`<div class="card">${head()}${questionBox(q)}</div>
       <div class="card"><h2>${L('Not on the list', 'Nicht auf der Liste')}</h2>
-        <p class="muted">${L(`${matched} answers were found on the list. Judge the others (a wrong answer scores 100); the class can argue its case.`,
-          `${matched} Antworten stehen auf der Liste. Beurteilen Sie die anderen (eine falsche Antwort gibt 100); die Klasse darf argumentieren.`)}</p>
+        <p class="muted">${L(`${matched} answers were found on the list. Judge the others (a wrong answer scores 100); the class can argue its case. Answers that mean the same thing count as one: put them in a group with «≈».`,
+          `${matched} Antworten stehen auf der Liste. Beurteilen Sie die anderen (eine falsche Antwort gibt 100); die Klasse darf argumentieren. Antworten, die dasselbe meinen, zählen als eine: fassen Sie sie mit «≈» zu einer Gruppe zusammen.`)}</p>
         ${q.note ? `<p class="hint">${esc(tr(q.note))}</p>` : ''}
-        <ul class="judge">${res.unlisted.map((u) => `<li>
-          <span class="said">${u.texts.map((t) => `«${esc(t)}»`).join(' ')}${u.ids.length > 1 ? ` <span class="muted">× ${u.ids.length}</span>` : ''}</span>
-          <select data-key="${esc(u.key)}" aria-label="${esc(L('Verdict', 'Urteil'))}">${options(u.key)}</select></li>`).join('')}</ul>
+        <ul class="judge">${rows.join('')}</ul>
         <div class="actions"><button type="button" class="primary big" id="reveal">${L('Reveal the answers', 'Antworten auflösen')}</button></div>
       </div>`);
     document.querySelectorAll('[data-key]').forEach((sel) => sel.addEventListener('change', () => {
-      S.decisions[sel.dataset.key] = sel.value;
+      decide(sel.dataset.key, sel.value, keys);
       storage.set(KEY, S);
+      const y = window.scrollY;
+      renderJudge();
+      window.scrollTo(0, y);
+      document.querySelector(`[data-key="${CSS.escape(sel.dataset.key)}"]`)?.focus();
     }));
     document.getElementById('reveal').addEventListener('click', () => { S.phase = 'reveal'; S.step = 0; save(); render(); });
   }

@@ -8,8 +8,12 @@
 //   judge(q, typed, ids, decisions)
 //                          the round: typed is { id: text }, ids every player in the round,
 //                          decisions the teacher's word on answers not on the list ({ key: 'ok' |
-//                          'no' | 'a3' (the same as answer 3) }); gives the groups of equal answers
-//                          and each player's score
+//                          'no' | 'a3' (the same as answer 3) | 'u:…' (the same as that other answer
+//                          not on the list: it shares its verdict and its group) }); gives the groups
+//                          of equal answers and each player's score
+//   resolve(decisions, key, keys)
+//                          where an answer not on the list ends up when 'u:…' decisions are followed:
+//                          the key of the last one in the chain (keys: the round's unlisted keys)
 //   score(same, n)         a correct answer given by `same` of the n players: 100 × the share of
 //                          the others who gave it too, so an answer nobody else gave scores 0
 //                          (absolute zero); a wrong or missing answer scores WRONG
@@ -98,6 +102,19 @@
     return n ? `u:${n}` : '';
   }
 
+  // follows 'u:…' decisions from key to the answer they end at; null for a loop or a missing answer
+  function resolve(decisions, key, keys) {
+    const seen = new Set();
+    let k = key;
+    while (/^u:/.test((decisions || {})[k] || '')) {
+      if (seen.has(k)) return null;
+      seen.add(k);
+      k = decisions[k];
+      if (keys && !keys.has(k)) return null;
+    }
+    return k;
+  }
+
   // The round as the teacher decided it:
   //   unlisted  answers not on the list, grouped: [{ key, texts, ids }] (for the teacher to judge)
   //   groups    the correct answers, most common first: [{ key, index (on the list, else -1),
@@ -124,18 +141,24 @@
       p.ids.push(id);
       if (!p.texts.includes(text)) p.texts.push(text);
     });
-    const list = answers(q);
+    const list = answers(q), keys = new Set(pending.keys());
+    // an answer judged the same as another one not on the list takes that one's verdict and group;
+    // the texts of the answer a group is named after come first
+    const target = (key) => {
+      const root = resolve(decisions, key, keys), d = root ? decisions[root] : null;
+      if (/^a\d+$/.test(d || '') && +d.slice(1) < list.length) return d;
+      return d === 'ok' ? root : null;
+    };
+    const order = [...pending.values()].sort((a, b) => (resolve(decisions, b.key, keys) === b.key) - (resolve(decisions, a.key, keys) === a.key));
     pending.forEach((p) => {
       unlisted.push(p);
-      const d = decisions[p.key];
-      const to = /^a\d+$/.test(d || '') && +d.slice(1) < list.length ? d : d === 'ok' ? p.key : null;
+      const to = target(p.key);
       if (to) p.ids.forEach((id) => add(to, id, ''));
       else wrong.push(...p.ids);
     });
     // a merged group's texts: every distinct text of its players
-    pending.forEach((p) => {
-      const d = decisions[p.key];
-      const g = byKey.get(/^a\d+$/.test(d || '') ? d : p.key);
+    order.forEach((p) => {
+      const g = byKey.get(target(p.key));
       if (g) p.texts.forEach((t) => { if (!g.texts.includes(t)) g.texts.push(t); });
     });
     const groups = [...byKey.values()];
@@ -184,7 +207,7 @@
     return shuffle(out);
   }
 
-  const api = { WRONG, normalize, answers, label, match, distance, score, keyOf, judge, unused, ranking, places, pick };
+  const api = { WRONG, normalize, answers, label, match, distance, score, keyOf, resolve, judge, unused, ranking, places, pick };
   root.AbsoluteZeroGame = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

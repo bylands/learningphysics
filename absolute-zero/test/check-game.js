@@ -84,6 +84,28 @@ eq(r.scores.e, 14, 'merged with Earth');
 eq(r.scores.f, 14, 'Earth now twice');
 eq(r.groups.find((g) => g.key === 'a2').texts, ['Erde', 'Titan'], 'merged texts');
 eq(r.wrong.sort(), ['g', 'h'], 'wrong: empty and missing');
+
+// answers not on the list grouped with each other: 'u:…' shares that answer's verdict and group
+const typed2 = { a: 'Mond', b: 'Luna', c: 'the moon', d: 'Titan', e: 'Mars', f: 'Sonne' };
+const ids2 = ['a', 'b', 'c', 'd', 'e', 'f'];
+r = G.judge(q, typed2, ids2, { 'u:mond': 'ok', 'u:luna': 'u:mond', 'u:moon': 'u:mond' });
+const moon = r.groups.find((g) => g.key === 'u:mond');
+eq(moon.ids.sort(), ['a', 'b', 'c'], 'grouped answers not on the list');
+eq(moon.texts, ['Mond', 'Luna', 'the moon'], 'the group is named after its head');
+eq(r.scores.a, 40, 'three of six in the group');
+eq(r.scores.d, 100, 'undecided: wrong');
+eq(r.unlisted.map((u) => u.key), ['u:mond', 'u:luna', 'u:moon', 'u:titan', 'u:sonne'], 'unlisted keep their order');
+r = G.judge(q, typed2, ids2, { 'u:mond': 'no', 'u:luna': 'u:mond' });
+eq([r.scores.a, r.scores.b], [100, 100], 'a wrong head makes its group wrong');
+r = G.judge(q, typed2, ids2, { 'u:mond': 'a3', 'u:luna': 'u:mond', 'u:titan': 'u:sonne', 'u:sonne': 'ok' });
+eq(r.groups.find((g) => g.key === 'a3').ids.sort(), ['a', 'b', 'e'], 'a group merged into an answer on the list');
+eq(r.groups.find((g) => g.key === 'u:sonne').texts, ['Sonne', 'Titan'], 'head first, whatever the order');
+r = G.judge(q, typed2, ids2, { 'u:mond': 'u:luna', 'u:luna': 'u:mond' });
+eq([r.scores.a, r.scores.b], [100, 100], 'a loop is wrong, not endless');
+eq(G.resolve({ x: 'u:y', 'u:y': 'u:z', 'u:z': 'ok' }, 'x'), 'u:z', 'resolve follows the chain');
+eq(G.resolve({ 'u:y': 'u:gone' }, 'u:y', new Set(['u:y'])), null, 'resolve: a missing answer');
+
+r = G.judge(q, typed, ids, { 'u:moon': 'ok', 'u:titan': 'a2' });
 const unused = G.unused(q, r.groups);
 ok(unused.length <= 8 && G.answers(q)[unused[0]].rare, 'unused: rare first');
 ok(!unused.includes(3), 'Mars is used');
